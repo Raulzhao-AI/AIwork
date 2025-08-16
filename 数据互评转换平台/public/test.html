@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>分配算法测试</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
+</head>
+<body>
+    <div class="container mt-4">
+        <h2>分配算法测试</h2>
+        <button class="btn btn-primary" onclick="testAllocation()">测试分配算法</button>
+        <div id="result" class="mt-3"></div>
+    </div>
+
+    <script>
+        // 模拟数据
+        const mockRegistrationData = [
+            {
+                province: '北京',
+                totalCount: 1000,
+                subjects: {
+                    '中级会计实务1': 300,
+                    '中级会计实务2': 200,
+                    '中级会计实务3': 100,
+                    '财务管理1': 150,
+                    '财务管理2': 100,
+                    '财务管理3': 50,
+                    '经济法1': 200,
+                    '经济法2': 150,
+                    '经济法3': 100
+                }
+            },
+            {
+                province: '上海',
+                totalCount: 800,
+                subjects: {
+                    '中级会计实务1': 250,
+                    '中级会计实务2': 150,
+                    '中级会计实务3': 100,
+                    '财务管理1': 120,
+                    '财务管理2': 80,
+                    '财务管理3': 50,
+                    '经济法1': 150,
+                    '经济法2': 100,
+                    '经济法3': 50
+                }
+            }
+        ];
+
+        const mockGradingPoints = [
+            {
+                id: 1,
+                provinceName: '北京',
+                isGradingPoint: true,
+                advantageousSubjects: ['中级会计实务', '财务管理'],
+                forbiddenSubjects: []
+            },
+            {
+                id: 2,
+                provinceName: '上海',
+                isGradingPoint: true,
+                advantageousSubjects: ['经济法', '中级会计实务'],
+                forbiddenSubjects: []
+            }
+        ];
+
+        const mockSubjects = [
+            {
+                id: 1,
+                subjectName: '中级会计实务',
+                workloadCoefficient: 1.2
+            },
+            {
+                id: 2,
+                subjectName: '财务管理',
+                workloadCoefficient: 0.6
+            },
+            {
+                id: 3,
+                subjectName: '经济法',
+                workloadCoefficient: 1.1
+            }
+        ];
+
+        function testAllocation() {
+            console.log('开始测试分配算法...');
+            console.log('模拟数据:', { mockRegistrationData, mockGradingPoints, mockSubjects });
+            
+            try {
+                // 测试计算科目工作量
+                const subjectWorkloads = calculateSubjectWorkloads(mockRegistrationData, mockSubjects);
+                console.log('科目工作量:', subjectWorkloads);
+                
+                // 测试生成分配方案
+                const allocationPlans = generateAllocationPlans(subjectWorkloads, mockGradingPoints, mockSubjects);
+                console.log('分配方案:', allocationPlans);
+                
+                // 测试选择最优方案
+                const bestPlan = selectBestPlan(allocationPlans);
+                console.log('最优方案:', bestPlan);
+                
+                document.getElementById('result').innerHTML = `
+                    <div class="alert alert-success">
+                        <h4>测试成功！</h4>
+                        <p>科目工作量计算: ${Object.keys(subjectWorkloads).length} 个科目</p>
+                        <p>分配方案数量: ${allocationPlans.length}</p>
+                        <p>最优方案得分: ${bestPlan ? bestPlan.totalScore : '无'}</p>
+                    </div>
+                `;
+                
+            } catch (error) {
+                console.error('测试失败:', error);
+                document.getElementById('result').innerHTML = `
+                    <div class="alert alert-danger">
+                        <h4>测试失败！</h4>
+                        <p>错误信息: ${error.message}</p>
+                        <pre>${error.stack}</pre>
+                    </div>
+                `;
+            }
+        }
+
+        // 复制分配算法函数
+        function calculateSubjectWorkloads(registrationData, subjects) {
+            console.log('计算科目工作量，输入:', { registrationData, subjects });
+            const subjectWorkloads = {};
+            
+            // 科目系数映射
+            const coefficients = {};
+            subjects.forEach(subject => {
+                if (subject.subjectName.includes('中级会计实务')) {
+                    coefficients['中级会计实务'] = subject.workloadCoefficient;
+                } else if (subject.subjectName.includes('财务管理')) {
+                    coefficients['财务管理'] = subject.workloadCoefficient;
+                } else if (subject.subjectName.includes('经济法')) {
+                    coefficients['经济法'] = subject.workloadCoefficient;
+                }
+            });
+            
+            console.log('科目系数映射:', coefficients);
+            
+            // 默认系数
+            const defaultCoefficients = {
+                '中级会计实务': 1.2,
+                '财务管理': 0.6,
+                '经济法': 1.1
+            };
+            
+            // 计算每个科目批次的工作量
+            const subjectBatches = ['中级会计实务1', '中级会计实务2', '中级会计实务3', 
+                                   '财务管理1', '财务管理2', '财务管理3',
+                                   '经济法1', '经济法2', '经济法3'];
+            
+            subjectBatches.forEach(subjectName => {
+                const baseSubject = subjectName.replace(/[0-9]/g, '');
+                const coefficient = coefficients[baseSubject] || defaultCoefficients[baseSubject];
+                
+                let totalPapers = 0;
+                const provinceWorkloads = {};
+                
+                registrationData.forEach(province => {
+                    const papers = province.subjects[subjectName] || 0;
+                    const workload = papers * coefficient;
+                    
+                    totalPapers += papers;
+                    provinceWorkloads[province.province] = {
+                        papers: papers,
+                        workload: workload
+                    };
+                });
+                
+                subjectWorkloads[subjectName] = {
+                    totalPapers: totalPapers,
+                    totalWorkload: totalPapers * coefficient,
+                    coefficient: coefficient,
+                    provinceWorkloads: provinceWorkloads
+                };
+                
+                console.log(`${subjectName} - 总试卷数: ${totalPapers}, 系数: ${coefficient}, 总工作量: ${totalPapers * coefficient}`);
+            });
+            
+            console.log('科目工作量计算结果:', subjectWorkloads);
+            return subjectWorkloads;
+        }
+
+        function generateAllocationPlans(subjectWorkloads, gradingPoints, subjects) {
+            console.log('生成分配方案，输入:', { subjectWorkloads, gradingPoints, subjects });
+            const plans = [];
+            
+            // 为每个科目生成最多5套方案
+            const baseSubjects = ['中级会计实务', '财务管理', '经济法'];
+            
+            baseSubjects.forEach(baseSubject => {
+                const subjectBatches = Object.keys(subjectWorkloads).filter(s => s.includes(baseSubject));
+                console.log(`${baseSubject}的科目批次:`, subjectBatches);
+                const subjectPlans = generateSubjectPlans(subjectBatches, subjectWorkloads, gradingPoints, baseSubject);
+                console.log(`${baseSubject}的分配方案:`, subjectPlans);
+                plans.push(...subjectPlans);
+            });
+            
+            console.log('总分配方案数量:', plans.length);
+            return plans;
+        }
+
+        function generateSubjectPlans(subjectBatches, subjectWorkloads, gradingPoints, baseSubject) {
+            console.log(`生成${baseSubject}的分配方案，输入:`, { subjectBatches, gradingPoints });
+            const plans = [];
+            
+            // 获取可以评该科目的评卷点
+            const availableGradingPoints = gradingPoints.filter(gp => {
+                const advantageousSubjects = Array.isArray(gp.advantageousSubjects) 
+                    ? gp.advantageousSubjects 
+                    : (gp.advantageousSubjects || '').split(',').map(s => s.trim());
+                
+                const forbiddenSubjects = Array.isArray(gp.forbiddenSubjects) 
+                    ? gp.forbiddenSubjects 
+                    : (gp.forbiddenSubjects || '').split(',').map(s => s.trim());
+                
+                const canGrade = advantageousSubjects.includes(baseSubject) && !forbiddenSubjects.includes(baseSubject);
+                console.log(`${gp.provinceName} 优势科目:`, advantageousSubjects, '禁评科目:', forbiddenSubjects, '可以评:', canGrade);
+                
+                return canGrade;
+            });
+            
+            console.log(`${baseSubject}可用的评卷点:`, availableGradingPoints);
+            
+            if (availableGradingPoints.length === 0) {
+                console.warn(`没有可用的评卷点来评${baseSubject}`);
+                return plans;
+            }
+            
+            // 计算每个评卷点的目标工作量
+            const targetWorkloads = calculateTargetWorkloads(availableGradingPoints, subjectWorkloads, subjectBatches);
+            console.log(`${baseSubject}的目标工作量:`, targetWorkloads);
+            
+            // 生成多种分配组合
+            for (let i = 0; i < Math.min(5, availableGradingPoints.length); i++) {
+                console.log(`生成第${i+1}个方案...`);
+                const plan = generateSinglePlan(subjectBatches, subjectWorkloads, availableGradingPoints, targetWorkloads, i);
+                if (plan) {
+                    plans.push(plan);
+                    console.log(`第${i+1}个方案生成成功:`, plan);
+                } else {
+                    console.warn(`第${i+1}个方案生成失败`);
+                }
+            }
+            
+            console.log(`${baseSubject}最终生成${plans.length}个方案`);
+            return plans;
+        }
+
+        function calculateTargetWorkloads(gradingPoints, subjectWorkloads, subjectBatches) {
+            console.log('计算目标工作量，输入:', { gradingPoints, subjectWorkloads, subjectBatches });
+            const targetWorkloads = {};
+            
+            gradingPoints.forEach(gp => {
+                // 计算该评卷点本身的工作量
+                let ownWorkload = 0;
+                subjectBatches.forEach(batch => {
+                    const provinceWorkload = subjectWorkloads[batch].provinceWorkloads[gp.provinceName];
+                    if (provinceWorkload) {
+                        ownWorkload += provinceWorkload.workload;
+                        console.log(`${gp.provinceName} - ${batch}: ${provinceWorkload.workload}`);
+                    } else {
+                        console.log(`${gp.provinceName} - ${batch}: 无数据`);
+                    }
+                });
+                
+                targetWorkloads[gp.provinceName] = ownWorkload;
+                console.log(`${gp.provinceName}总目标工作量: ${ownWorkload}`);
+            });
+            
+            console.log('目标工作量计算结果:', targetWorkloads);
+            return targetWorkloads;
+        }
+
+        function generateSinglePlan(subjectBatches, subjectWorkloads, gradingPoints, targetWorkloads, planIndex) {
+            console.log(`生成单个分配方案，输入:`, { subjectBatches, gradingPoints, targetWorkloads, planIndex });
+            
+            if (!subjectBatches || subjectBatches.length === 0) {
+                console.warn('没有科目批次数据');
+                return null;
+            }
+            
+            const plan = {
+                subject: subjectBatches[0].replace(/[0-9]/g, ''),
+                batches: subjectBatches,
+                allocations: {},
+                totalScore: 0
+            };
+            
+            // 为每个评卷点分配工作量
+            gradingPoints.forEach((gp, index) => {
+                console.log(`为评卷点${gp.provinceName}分配工作量...`);
+                const targetWorkload = targetWorkloads[gp.provinceName];
+                console.log(`目标工作量:`, targetWorkload);
+                
+                const allocatedWorkload = allocateWorkloadToGradingPoint(gp, targetWorkload, subjectWorkloads, subjectBatches);
+                console.log(`分配的工作量:`, allocatedWorkload);
+                
+                if (targetWorkload && targetWorkload > 0) {
+                    plan.allocations[gp.provinceName] = {
+                        gradingPoint: gp,
+                        targetWorkload: targetWorkload,
+                        allocatedWorkload: allocatedWorkload,
+                        ratio: allocatedWorkload.totalWorkload / targetWorkload,
+                        provinces: allocatedWorkload.provinces || []
+                    };
+                } else {
+                    console.warn(`${gp.provinceName}的目标工作量为0或无效`);
+                }
+            });
+            
+            // 计算方案得分
+            plan.totalScore = calculatePlanScore(plan);
+            console.log(`方案得分:`, plan.totalScore);
+            
+            return plan;
+        }
+
+        function allocateWorkloadToGradingPoint(gradingPoint, targetWorkload, subjectWorkloads, subjectBatches) {
+            const allocation = {
+                totalWorkload: 0,
+                provinces: [],
+                batches: {}
+            };
+            
+            // 优先分配该评卷点所在省份的工作量
+            subjectBatches.forEach(batch => {
+                const provinceWorkload = subjectWorkloads[batch].provinceWorkloads[gradingPoint.provinceName];
+                if (provinceWorkload && provinceWorkload.workload > 0) {
+                    allocation.batches[batch] = {
+                        workload: provinceWorkload.workload,
+                        provinces: [gradingPoint.provinceName]
+                    };
+                    allocation.totalWorkload += provinceWorkload.workload;
+                    allocation.provinces.push(gradingPoint.provinceName);
+                }
+            });
+            
+            return allocation;
+        }
+
+        function calculatePlanScore(plan) {
+            let score = 0;
+            let validCount = 0;
+            
+            Object.values(plan.allocations).forEach(allocation => {
+                const ratio = allocation.ratio;
+                if (ratio >= 0.95 && ratio <= 1.05) {
+                    score += 100 - Math.abs(1 - ratio) * 100; // 越接近100%得分越高
+                    validCount++;
+                } else {
+                    score += Math.max(0, 100 - Math.abs(1 - ratio) * 200); // 超出范围扣分
+                }
+            });
+            
+            return validCount > 0 ? score / validCount : 0;
+        }
+
+        function selectBestPlan(allocationPlans) {
+            if (allocationPlans.length === 0) return null;
+            
+            // 按得分排序，选择得分最高的方案
+            allocationPlans.sort((a, b) => b.totalScore - a.totalScore);
+            return allocationPlans[0];
+        }
+    </script>
+</body>
+</html>
+
+

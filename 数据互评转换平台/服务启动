@@ -1,0 +1,7 @@
+# 1. 切换到项目目录
+cd "D:\cursor\数据互评转换平台"
+
+# 2. 使用npm启动
+npm start
+
+或  node server.js
